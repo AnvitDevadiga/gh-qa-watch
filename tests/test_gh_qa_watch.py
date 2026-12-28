@@ -73,3 +73,21 @@ def test_limits_can_be_changed(run, capsys, question, option, value) -> None:
     assert "Question 1" not in capsys.readouterr().out
     assert run({"o/r": [question]}, "o/r", option, value) == 0
     assert "Question 1" in capsys.readouterr().out
+
+
+def test_repositories_can_come_from_a_file(run, capsys, tmp_path) -> None:
+    repos = tmp_path / "repos.txt"
+    repos.write_text("# favourites\no/a\n\no/b  # second\n")
+    found = {"o/a": [discussion(1)], "o/b": [discussion(2)]}
+    assert run(found, "o/a", "--repos-file", str(repos)) == 0
+    output = capsys.readouterr().out
+    assert output.count("Question 1") == 1
+    assert "o/b: Question 2" in output
+
+
+@pytest.mark.parametrize("options", [[], ["--repos-file", "missing.txt"]])
+def test_missing_repositories_are_a_usage_error(run, capsys, options) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        run({}, *options)
+    assert exit_info.value.code == 2
+    assert (options or ["--repos-file"])[-1] in capsys.readouterr().err.splitlines()[-1]
