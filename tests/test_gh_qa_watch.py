@@ -62,3 +62,14 @@ def test_an_unreadable_repository_is_reported(run, capsys) -> None:
     output = capsys.readouterr()
     assert "Question 1" in output.out
     assert "Could not read o/missing" in output.err
+
+
+@pytest.mark.parametrize(
+    ("question", "option", "value"),
+    [(discussion(age_days=5), "--days", "7"), (discussion(replies=3), "--max-replies", "3")],
+)
+def test_limits_can_be_changed(run, capsys, question, option, value) -> None:
+    assert run({"o/r": [question]}, "o/r") == 0
+    assert "Question 1" not in capsys.readouterr().out
+    assert run({"o/r": [question]}, "o/r", option, value) == 0
+    assert "Question 1" in capsys.readouterr().out

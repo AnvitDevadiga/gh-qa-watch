@@ -12,8 +12,6 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_STATE = Path.home() / ".local/state/gh-qa-watch/seen.json"
-DAYS = 3
-MAX_REPLIES = 1
 QUERY = """
 query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
@@ -63,10 +61,12 @@ def save_seen(path: Path, seen: set[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gh-qa-watch", description=__doc__)
     parser.add_argument("repos", nargs="+", metavar="OWNER/NAME", help="repository to check")
+    parser.add_argument("--days", type=float, default=3, help="maximum age (default: 3)")
+    parser.add_argument("--max-replies", type=int, default=1, help="reply limit (default: 1)")
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE, help="file of seen questions")
     args = parser.parse_args(argv)
 
-    since = datetime.now(UTC) - timedelta(days=DAYS)
+    since = datetime.now(UTC) - timedelta(days=args.days)
     seen = load_seen(args.state)
     questions = []
     failed = []
@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             for discussion in discussions:
                 if discussion["url"] in seen or not is_open_question(
-                    discussion, since, MAX_REPLIES
+                    discussion, since, args.max_replies
                 ):
                     continue
                 seen.add(discussion["url"])
