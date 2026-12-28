@@ -49,6 +49,16 @@ def is_open_question(discussion: dict[str, Any], since: datetime, max_replies: i
     )
 
 
+def summarize(question: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "repo": question["repo"],
+        "title": question["title"],
+        "url": question["url"],
+        "created_at": question["createdAt"],
+        "replies": question["comments"]["totalCount"],
+    }
+
+
 def load_seen(path: Path) -> set[str]:
     return set(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else set()
 
@@ -70,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--days", type=float, default=3, help="maximum age (default: 3)")
     parser.add_argument("--max-replies", type=int, default=1, help="reply limit (default: 1)")
     parser.add_argument("--repos-file", type=Path, help="file with one repository per line")
+    parser.add_argument("--json", action="store_true", help="print the questions as JSON")
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE, help="file of seen questions")
     args = parser.parse_args(argv)
     repos = args.repos
@@ -99,11 +110,13 @@ def main(argv: list[str] | None = None) -> int:
                 seen.add(discussion["url"])
                 questions.append({"repo": repo, **discussion})
 
-    for question in questions:
-        replies = question["comments"]["totalCount"]
-        print(f"{question['repo']}: {question['title']} ({replies} replies)\n  {question['url']}")
-    if not questions:
-        print("No new questions.")
+    if args.json:
+        print(json.dumps([summarize(question) for question in questions], indent=2))
+    else:
+        for item in map(summarize, questions):
+            print(f"{item['repo']}: {item['title']} ({item['replies']} replies)\n  {item['url']}")
+        if not questions:
+            print("No new questions.")
     for repo in failed:
         print(f"Could not read {repo}", file=sys.stderr)
     save_seen(args.state, seen)

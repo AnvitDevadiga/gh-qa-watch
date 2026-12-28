@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -91,3 +92,19 @@ def test_missing_repositories_are_a_usage_error(run, capsys, options) -> None:
         run({}, *options)
     assert exit_info.value.code == 2
     assert (options or ["--repos-file"])[-1] in capsys.readouterr().err.splitlines()[-1]
+
+
+def test_json_output(run, capsys) -> None:
+    question = discussion(replies=1)
+    assert run({"o/r": [question]}, "o/r", "--json") == 0
+    assert json.loads(capsys.readouterr().out) == [
+        {
+            "repo": "o/r",
+            "title": "Question 1",
+            "url": question["url"],
+            "created_at": question["createdAt"],
+            "replies": 1,
+        }
+    ]
+    assert run({"o/r": [question]}, "o/r", "--json") == 0
+    assert json.loads(capsys.readouterr().out) == []
