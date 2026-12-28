@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gh-qa-watch"
+version = "0.1.0"
+description = "List new, unanswered questions in GitHub Discussions."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "ruff>=0.9"]
+
+[project.scripts]
+gh-qa-watch = "gh_qa_watch:main"
+
+[tool.hatch.build.targets.wheel]
+include = ["gh_qa_watch.py"]
+
+[tool.ruff]
+line-length = 100

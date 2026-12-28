@@ -1,0 +1,98 @@
+"""List new, unanswered questions in GitHub Discussions."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+DEFAULT_STATE = Path.home() / ".local/state/gh-qa-watch/seen.json"
+DAYS = 3
+MAX_REPLIES = 1
+QUERY = """
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    discussions(first: 25, orderBy: {field: CREATED_AT, direction: DESC}) {
+      nodes {
+        title url createdAt closed locked isAnswered
+        category { isAnswerable }
+        comments { totalCount }
+      }
+    }
+  }
+}
+"""
+
+
+def fetch(repo: str) -> list[dict[str, Any]] | None:
+    """Return the newest discussions of a repository, or None if they cannot be read."""
+    owner, _, name = repo.partition("/")
+    command = ["gh", "api", "graphql", "-f", f"query={QUERY}"]
+    command += ["-f", f"owner={owner}", "-f", f"name={name}"]
+    try:
+        result = subprocess.run(command, check=False, capture_output=True, text=True, timeout=60)
+        return json.loads(result.stdout)["data"]["repository"]["discussions"]["nodes"]
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+        return None
+
+
+def is_open_question(discussion: dict[str, Any], since: datetime, max_replies: int) -> bool:
+    """Tell whether a discussion is a recent question that still needs an answer."""
+    return (
+        discussion["category"]["isAnswerable"]
+        and not (discussion["isAnswered"] or discussion["closed"] or discussion["locked"])
+        and discussion["comments"]["totalCount"] <= max_replies
+        and datetime.fromisoformat(discussion["createdAt"]) >= since
+    )
+
+
+def load_seen(path: Path) -> set[str]:
+    return set(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else set()
+
+
+def save_seen(path: Path, seen: set[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(sorted(seen), indent=0), encoding="utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="gh-qa-watch", description=__doc__)
+    parser.add_argument("repos", nargs="+", metavar="OWNER/NAME", help="repository to check")
+    parser.add_argument("--state", type=Path, default=DEFAULT_STATE, help="file of seen questions")
+    args = parser.parse_args(argv)
+
+    since = datetime.now(UTC) - timedelta(days=DAYS)
+    seen = load_seen(args.state)
+    questions = []
+    failed = []
+    with ThreadPoolExecutor(4) as pool:
+        for repo, discussions in zip(args.repos, pool.map(fetch, args.repos), strict=True):
+            if discussions is None:
+                failed.append(repo)
+                continue
+            for discussion in discussions:
+                if discussion["url"] in seen or not is_open_question(
+                    discussion, since, MAX_REPLIES
+                ):
+                    continue
+                seen.add(discussion["url"])
+                questions.append({"repo": repo, **discussion})
+
+    for question in questions:
+        replies = question["comments"]["totalCount"]
+        print(f"{question['repo']}: {question['title']} ({replies} replies)\n  {question['url']}")
+    if not questions:
+        print("No new questions.")
+    for repo in failed:
+        print(f"Could not read {repo}", file=sys.stderr)
+    save_seen(args.state, seen)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

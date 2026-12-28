@@ -1,3 +1,16 @@
 # gh-qa-watch
 
 List new, unanswered questions in the GitHub Discussions of the repositories you follow.
+
+A question is listed once, and only if it is less than 3 days old, has at most one reply, and has no accepted answer. Nothing is ever posted.
+
+## Usage
+
+Requires Python 3.12+ and a logged-in [GitHub CLI](https://cli.github.com/).
+
+```bash
+pip install git+https://github.com/AnvitDevadiga/gh-qa-watch
+gh-qa-watch pydantic/pydantic pytest-dev/pytest
+```
+
+Questions already shown are remembered in `~/.local/state/gh-qa-watch/seen.json`; use `--state` to keep that file elsewhere. The exit status is 1 if a repository could not be read.
