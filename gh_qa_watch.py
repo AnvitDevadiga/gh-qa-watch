@@ -58,20 +58,36 @@ def save_seen(path: Path, seen: set[str]) -> None:
     path.write_text(json.dumps(sorted(seen), indent=0), encoding="utf-8")
 
 
+def read_repos(path: Path) -> list[str]:
+    """Read one repository per line, ignoring blank lines and # comments."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [repo for line in lines if (repo := line.partition("#")[0].strip())]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gh-qa-watch", description=__doc__)
-    parser.add_argument("repos", nargs="+", metavar="OWNER/NAME", help="repository to check")
+    parser.add_argument("repos", nargs="*", metavar="OWNER/NAME", help="repository to check")
     parser.add_argument("--days", type=float, default=3, help="maximum age (default: 3)")
     parser.add_argument("--max-replies", type=int, default=1, help="reply limit (default: 1)")
+    parser.add_argument("--repos-file", type=Path, help="file with one repository per line")
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE, help="file of seen questions")
     args = parser.parse_args(argv)
+    repos = args.repos
+    if args.repos_file:
+        try:
+            repos = [*repos, *read_repos(args.repos_file)]
+        except (OSError, UnicodeDecodeError) as exc:
+            parser.error(f"cannot read {args.repos_file}: {exc}")
+    repos = list(dict.fromkeys(repos))
+    if not repos:
+        parser.error("give at least one repository or --repos-file")
 
     since = datetime.now(UTC) - timedelta(days=args.days)
     seen = load_seen(args.state)
     questions = []
     failed = []
     with ThreadPoolExecutor(4) as pool:
-        for repo, discussions in zip(args.repos, pool.map(fetch, args.repos), strict=True):
+        for repo, discussions in zip(repos, pool.map(fetch, repos), strict=True):
             if discussions is None:
                 failed.append(repo)
                 continue

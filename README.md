@@ -13,4 +13,10 @@ pip install git+https://github.com/AnvitDevadiga/gh-qa-watch
 gh-qa-watch pydantic/pydantic pytest-dev/pytest
 ```
 
+To keep a list of repositories, put one per line in a file (`#` starts a comment):
+
+```bash
+gh-qa-watch --repos-file repos.txt
+```
+
 Questions already shown are remembered in `~/.local/state/gh-qa-watch/seen.json`; use `--state` to keep that file elsewhere. The exit status is 1 if a repository could not be read.
