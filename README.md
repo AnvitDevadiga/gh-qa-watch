@@ -19,4 +19,6 @@ To keep a list of repositories, put one per line in a file (`#` starts a comment
 gh-qa-watch --repos-file repos.txt
 ```
 
+Add `--json` for output that scripts can read.
+
 Questions already shown are remembered in `~/.local/state/gh-qa-watch/seen.json`; use `--state` to keep that file elsewhere. The exit status is 1 if a repository could not be read.
