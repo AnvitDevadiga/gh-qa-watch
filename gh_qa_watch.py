@@ -93,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-replies", type=int, default=1, help="reply limit (default: 1)")
     parser.add_argument("--repos-file", type=Path, help="file with one repository per line")
     parser.add_argument("--json", action="store_true", help="print the questions as JSON")
+    parser.add_argument("--all", action="store_true", help="include questions already shown")
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE, help="file of seen questions")
     args = parser.parse_args(argv)
     repos = args.repos
@@ -118,9 +119,9 @@ def main(argv: list[str] | None = None) -> int:
                 failed.append(repo)
                 continue
             for discussion in discussions:
-                if discussion["url"] in seen or not is_open_question(
-                    discussion, since, args.max_replies
-                ):
+                if discussion["url"] in seen and not args.all:
+                    continue
+                if not is_open_question(discussion, since, args.max_replies):
                     continue
                 seen.add(discussion["url"])
                 questions.append({"repo": repo, **discussion})
