@@ -121,3 +121,28 @@ def test_a_stalled_connection_is_given_up(monkeypatch) -> None:
     monkeypatch.setattr(subprocess, "run", stall)
     assert gh_qa_watch.fetch("o/r") is None
     assert timeouts == [15]
+
+
+@pytest.mark.parametrize("content", ["", '["https://', "{}", "[1]"])
+def test_a_damaged_state_file_is_reported_and_kept(run, capsys, tmp_path, content) -> None:
+    state = tmp_path / "state/seen.json"
+    state.parent.mkdir()
+    state.write_text(content)
+    with pytest.raises(SystemExit) as exit_info:
+        run({"o/r": [discussion()]}, "o/r")
+    assert exit_info.value.code == 2
+    assert f"cannot read {state}" in capsys.readouterr().err
+    assert state.read_text() == content
+
+
+def test_an_interrupted_save_keeps_the_old_state(monkeypatch, tmp_path) -> None:
+    state = tmp_path / "seen.json"
+    gh_qa_watch.save_seen(state, {"old"})
+
+    def interrupt(*_: Any) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Path, "replace", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        gh_qa_watch.save_seen(state, {"new"})
+    assert gh_qa_watch.load_seen(state) == {"old"}
