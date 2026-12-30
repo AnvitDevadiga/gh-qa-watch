@@ -16,6 +16,7 @@ def discussion(number: int = 1, *, age_days: float = 0, replies: int = 0, **fiel
     return {
         "title": f"Question {number}",
         "url": f"https://github.com/o/r/discussions/{number}",
+        "bodyText": "",
         "createdAt": created.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "closed": False,
         "locked": False,
@@ -166,3 +167,13 @@ def test_all_includes_questions_already_shown(run, capsys) -> None:
     output = capsys.readouterr().out
     assert "Question 1" in output
     assert "Question 2" not in output
+
+
+def test_excerpt_shows_the_start_of_the_question(run, capsys) -> None:
+    found = {"o/r": [discussion(bodyText="How do I\n\n\x1b[31mskip a test?"), discussion(2)]}
+    assert run(found, "o/r", "--all") == 0
+    assert "How do I" not in capsys.readouterr().out
+    assert run(found, "o/r", "--all", "--excerpt", "15") == 0
+    assert "\n  How do I [31msk...\n" in capsys.readouterr().out
+    assert run(found, "o/r", "--all", "--excerpt", "100") == 0
+    assert "\n  How do I [31mskip a test?\n" in capsys.readouterr().out

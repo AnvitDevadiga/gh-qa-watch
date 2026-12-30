@@ -18,7 +18,7 @@ query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     discussions(first: 25, orderBy: {field: CREATED_AT, direction: DESC}) {
       nodes {
-        title url createdAt closed locked isAnswered
+        title url bodyText createdAt closed locked isAnswered
         category { isAnswerable }
         comments { totalCount }
       }
@@ -62,6 +62,12 @@ def summarize(question: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def excerpt(text: str, length: int) -> str:
+    """Return the start of a text on one line, without control characters."""
+    line = "".join(char for char in " ".join(text.split()) if char.isprintable())
+    return line if len(line) <= length else line[:length].rstrip() + "..."
+
+
 def load_seen(path: Path) -> set[str]:
     """Read the URLs already shown. Raises ValueError if the file is not a list of URLs."""
     if not path.exists():
@@ -94,6 +100,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repos-file", type=Path, help="file with one repository per line")
     parser.add_argument("--json", action="store_true", help="print the questions as JSON")
     parser.add_argument("--all", action="store_true", help="include questions already shown")
+    parser.add_argument(
+        "--excerpt", type=int, default=0, metavar="N", help="show N characters of the question"
+    )
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE, help="file of seen questions")
     args = parser.parse_args(argv)
     repos = args.repos
@@ -130,8 +139,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps([summarize(question) for question in questions], indent=2))
     else:
-        for item in map(summarize, questions):
+        for question in questions:
+            item = summarize(question)
             print(f"{item['repo']}: {item['title']} ({item['replies']} replies)\n  {item['url']}")
+            if args.excerpt > 0 and (text := excerpt(question["bodyText"], args.excerpt)):
+                print(f"  {text}")
         if not questions:
             print("No new questions.")
     for repo in failed:
