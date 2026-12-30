@@ -2,7 +2,7 @@
 
 List new, unanswered questions in the GitHub Discussions of the repositories you follow.
 
-A question is listed once, and only if it is less than 3 days old (`--days`), has at most one reply (`--max-replies`), and has no accepted answer. Nothing is ever posted.
+A question is listed once, and only if it is less than 3 days old (`--days`), has at most one reply (`--max-replies`), and has no accepted answer. The newest questions come first. Nothing is ever posted.
 
 ## Usage
 
