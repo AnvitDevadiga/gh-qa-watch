@@ -125,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                 seen.add(discussion["url"])
                 questions.append({"repo": repo, **discussion})
 
+    questions.sort(key=lambda question: question["createdAt"], reverse=True)
     if args.json:
         print(json.dumps([summarize(question) for question in questions], indent=2))
     else:

@@ -146,3 +146,13 @@ def test_an_interrupted_save_keeps_the_old_state(monkeypatch, tmp_path) -> None:
     with pytest.raises(KeyboardInterrupt):
         gh_qa_watch.save_seen(state, {"new"})
     assert gh_qa_watch.load_seen(state) == {"old"}
+
+
+def test_newest_questions_come_first(run, capsys) -> None:
+    found = {
+        "o/a": [discussion(1, age_days=1), discussion(2, age_days=2)],
+        "o/b": [discussion(3), discussion(4, age_days=1.5)],
+    }
+    assert run(found, "o/a", "o/b", "--json") == 0
+    titles = [question["title"] for question in json.loads(capsys.readouterr().out)]
+    assert titles == ["Question 3", "Question 1", "Question 4", "Question 2"]
