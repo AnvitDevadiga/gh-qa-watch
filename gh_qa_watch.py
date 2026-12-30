@@ -63,12 +63,21 @@ def summarize(question: dict[str, Any]) -> dict[str, Any]:
 
 
 def load_seen(path: Path) -> set[str]:
-    return set(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else set()
+    """Read the URLs already shown. Raises ValueError if the file is not a list of URLs."""
+    if not path.exists():
+        return set()
+    urls = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(urls, list) or not all(isinstance(url, str) for url in urls):
+        raise ValueError("expected a JSON list of URLs")
+    return set(urls)
 
 
 def save_seen(path: Path, seen: set[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(sorted(seen), indent=0), encoding="utf-8")
+    # Replace the file in one step, so that an interrupted run cannot leave half of it.
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(sorted(seen), indent=0), encoding="utf-8")
+    temporary.replace(path)
 
 
 def read_repos(path: Path) -> list[str]:
@@ -97,7 +106,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("give at least one repository or --repos-file")
 
     since = datetime.now(UTC) - timedelta(days=args.days)
-    seen = load_seen(args.state)
+    try:
+        seen = load_seen(args.state)
+    except (OSError, ValueError) as exc:
+        parser.error(f"cannot read {args.state}: {exc}")
     questions = []
     failed = []
     with ThreadPoolExecutor(4) as pool:
