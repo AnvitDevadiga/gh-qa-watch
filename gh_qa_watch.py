@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_STATE = Path.home() / ".local/state/gh-qa-watch/seen.json"
+TIMEOUT = 15  # seconds for one repository
 QUERY = """
 query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
@@ -33,7 +34,9 @@ def fetch(repo: str) -> list[dict[str, Any]] | None:
     command = ["gh", "api", "graphql", "-f", f"query={QUERY}"]
     command += ["-f", f"owner={owner}", "-f", f"name={name}"]
     try:
-        result = subprocess.run(command, check=False, capture_output=True, text=True, timeout=60)
+        result = subprocess.run(
+            command, check=False, capture_output=True, text=True, timeout=TIMEOUT
+        )
         return json.loads(result.stdout)["data"]["repository"]["discussions"]["nodes"]
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
         return None

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -108,3 +109,15 @@ def test_json_output(run, capsys) -> None:
     ]
     assert run({"o/r": [question]}, "o/r", "--json") == 0
     assert json.loads(capsys.readouterr().out) == []
+
+
+def test_a_stalled_connection_is_given_up(monkeypatch) -> None:
+    timeouts = []
+
+    def stall(command: list[str], *, timeout: float, **_: Any) -> None:
+        timeouts.append(timeout)
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(subprocess, "run", stall)
+    assert gh_qa_watch.fetch("o/r") is None
+    assert timeouts == [15]
