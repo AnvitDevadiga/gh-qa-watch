@@ -156,3 +156,13 @@ def test_newest_questions_come_first(run, capsys) -> None:
     assert run(found, "o/a", "o/b", "--json") == 0
     titles = [question["title"] for question in json.loads(capsys.readouterr().out)]
     assert titles == ["Question 3", "Question 1", "Question 4", "Question 2"]
+
+
+def test_all_includes_questions_already_shown(run, capsys) -> None:
+    found = {"o/r": [discussion(1), discussion(2, isAnswered=True)]}
+    assert run(found, "o/r") == 0
+    capsys.readouterr()
+    assert run(found, "o/r", "--all") == 0
+    output = capsys.readouterr().out
+    assert "Question 1" in output
+    assert "Question 2" not in output
